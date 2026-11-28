@@ -411,12 +411,33 @@ export async function pickComposerFiles(input: {
   return { files: attachments, error };
 }
 
-async function loadImagePicker() {
+export type ComposerMediaSource = "library" | "camera";
+
+function unavailableMessage(source: ComposerMediaSource): string {
+  return source === "camera"
+    ? m(msg("The camera is unavailable right now."))
+    : m(msg("The photo library is unavailable right now."));
+}
+
+async function loadImagePicker(source: ComposerMediaSource) {
   try {
     return await import("expo-image-picker");
   } catch (error) {
-    throw new Error(m(msg("The photo library is unavailable right now.")), { cause: error });
+    throw new Error(unavailableMessage(source), { cause: error });
   }
+}
+
+async function takePhoto(imagePicker: Awaited<ReturnType<typeof loadImagePicker>>) {
+  const { isDevice, osName } = await import("expo-device");
+  // expo-image-picker opens the iOS camera without checking for one, which crashes the Simulator.
+  if (!isDevice && (osName === "iOS" || osName === "iPadOS")) {
+    throw new Error(m(msg("This device has no camera.")));
+  }
+  const permission = await imagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error(m(msg("Camera access was denied for this app. Open Settings to enable it.")));
+  }
+  return imagePicker.launchCameraAsync({ mediaTypes: ["images"], base64: false, quality: 1 });
 }
 
 export async function pickComposerImages(input: { readonly existingCount: number }): Promise<{
@@ -431,6 +452,7 @@ export async function pickComposerImages(input: { readonly existingCount: number
 }
 
 export async function pickComposerMedia(input: {
+  readonly source?: ComposerMediaSource;
   readonly existingCount: number;
   readonly maxVideoBytes?: number;
   readonly acceptSelection?: () => boolean;
@@ -450,13 +472,14 @@ export async function pickComposerMedia(input: {
     };
   }
 
+  const source = input.source ?? "library";
   let imagePicker: Awaited<ReturnType<typeof loadImagePicker>>;
   try {
-    imagePicker = await loadImagePicker();
+    imagePicker = await loadImagePicker(source);
   } catch (error) {
     return {
       attachments: [],
-      error: errorDisplayMessage(error, m) ?? m(msg("The photo library is unavailable right now.")),
+      error: errorDisplayMessage(error, m) ?? unavailableMessage(source),
     };
   }
 
@@ -464,19 +487,26 @@ export async function pickComposerMedia(input: {
   const endHandoff = beginForegroundHandoff();
   let result: Awaited<ReturnType<typeof imagePicker.launchImageLibraryAsync>>;
   try {
-    result = await imagePicker.launchImageLibraryAsync({
-      mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
-      allowsMultipleSelection: true,
-      selectionLimit: remainingSlots,
-      // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
-      base64: false,
-      quality: 1,
-      shouldDownloadFromNetwork: true,
-    });
+    result =
+      source === "camera"
+        ? await takePhoto(imagePicker)
+        : await imagePicker.launchImageLibraryAsync({
+            mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
+            allowsMultipleSelection: true,
+            selectionLimit: remainingSlots,
+            // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
+            base64: false,
+            quality: 1,
+            shouldDownloadFromNetwork: true,
+          });
   } catch (error) {
     return {
       attachments: [],
-      error: errorDisplayMessage(error, m) ?? m(msg("Could not open the photo library.")),
+      error:
+        errorDisplayMessage(error, m) ??
+        (source === "camera"
+          ? m(msg("Could not open the camera."))
+          : m(msg("Could not open the photo library."))),
     };
   } finally {
     endHandoff();
@@ -531,7 +561,7 @@ export async function pickComposerMedia(input: {
       continue;
     }
 
-    const name = asset.fileName?.trim() || "image";
+    const name = asset.fileName?.trim() || (source === "camera" ? "photo.jpg" : "image");
     // Android content streams can exceed their reported size; measure the file before loading bytes into JS.
     let sourceBytes: number | null = null;
     try {

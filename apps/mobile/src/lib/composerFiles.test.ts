@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   documentUri: "file:///documents",
   pickFile: vi.fn(),
   pickMedia: vi.fn(),
+  takePhoto: vi.fn(),
+  requestCamera: vi.fn(),
+  device: { isDevice: true, osName: "iOS" },
   copy: vi.fn(),
   delete: vi.fn(),
   open: vi.fn(),
@@ -85,7 +88,12 @@ vi.mock("expo-file-system", () => {
   };
 });
 
-vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: mocks.pickMedia }));
+vi.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: mocks.pickMedia,
+  launchCameraAsync: mocks.takePhoto,
+  requestCameraPermissionsAsync: mocks.requestCamera,
+}));
+vi.mock("expo-device", () => mocks.device);
 vi.mock("expo-document-picker", () => ({ getDocumentAsync: mocks.pickFile }));
 vi.mock("expo-image-manipulator", () => ({
   SaveFormat: { JPEG: "jpeg", PNG: "png", WEBP: "webp" },
@@ -119,6 +127,10 @@ describe("composer file attachments", () => {
     mocks.documentUri = "file:///documents";
     mocks.pickFile.mockReset();
     mocks.pickMedia.mockReset();
+    mocks.takePhoto.mockReset();
+    mocks.requestCamera.mockReset();
+    mocks.device.isDevice = true;
+    mocks.device.osName = "iOS";
     mocks.copy.mockReset();
     mocks.delete.mockReset();
     mocks.open.mockReset();
@@ -350,6 +362,122 @@ describe("composer file attachments", () => {
       await expect(pickComposerImages({ existingCount: 0 })).resolves.toEqual({
         images: [],
         error: "Failed to read 'photo.HEIC'.",
+      });
+    });
+    describe("taken with the camera", () => {
+      const jpeg = "/9j/2Q==";
+      const shot: ImagePickerAsset = {
+        uri: "file:///picker/camera.jpg",
+        type: "image",
+        fileName: null,
+        mimeType: "image/jpeg",
+        width: 4032,
+        height: 3024,
+      };
+
+      beforeEach(() => {
+        mocks.requestCamera.mockImplementation(async () => {
+          expect(isForegroundHandoffActive()).toBe(true);
+          return { granted: true, canAskAgain: true, status: "granted" };
+        });
+        mocks.readBase64.mockResolvedValue(jpeg);
+        imageFiles.set(shot.uri, jpeg);
+      });
+
+      it.each([
+        { format: "JPEG", asset: shot, rendered: false },
+        {
+          format: "HEIC",
+          asset: { ...shot, uri: photo.uri, mimeType: "image/heic" },
+          rendered: true,
+        },
+      ])("stores a nameless $format capture as photo.jpg", async ({ asset, rendered: render }) => {
+        mocks.takePhoto.mockImplementation(async () => {
+          expect(isForegroundHandoffActive()).toBe(true);
+          return { canceled: false, assets: [asset] };
+        });
+
+        const result = await pickComposerMedia({ source: "camera", existingCount: 0 });
+
+        expect(mocks.pickMedia).not.toHaveBeenCalled();
+        expect(mocks.takePhoto).toHaveBeenCalledWith({
+          mediaTypes: ["images"],
+          base64: false,
+          quality: 1,
+        });
+        expect(mocks.manipulate).toHaveBeenCalledTimes(render ? 1 : 0);
+        expect(result).toEqual({
+          attachments: [
+            expect.objectContaining({
+              type: "image",
+              name: "photo.jpg",
+              mimeType: "image/jpeg",
+              fileUri: `${STORED}-photo.jpg`,
+            }),
+          ],
+          error: null,
+        });
+        expect(imageFiles.get(`${STORED}-photo.jpg`)).toBe(render ? rendered.base64 : jpeg);
+        expect(isForegroundHandoffActive()).toBe(false);
+      });
+
+      it.each([
+        {
+          reason: "camera permission is denied",
+          setup: () =>
+            mocks.requestCamera.mockResolvedValue({
+              granted: false,
+              canAskAgain: false,
+              status: "denied",
+            }),
+          error: "Camera access was denied for this app. Open Settings to enable it.",
+        },
+        {
+          reason: "the camera fails to open",
+          setup: () => mocks.takePhoto.mockRejectedValue(new Error("Camera not available.")),
+          error: "Camera not available.",
+        },
+        {
+          reason: "the iOS Simulator has no camera",
+          setup: () => {
+            mocks.device.isDevice = false;
+          },
+          error: "This device has no camera.",
+        },
+        {
+          reason: "the photo is canceled",
+          setup: () => mocks.takePhoto.mockResolvedValue({ canceled: true, assets: null }),
+          error: null,
+        },
+      ])("returns no attachments when $reason", async ({ setup, error }) => {
+        setup();
+
+        await expect(pickComposerMedia({ source: "camera", existingCount: 0 })).resolves.toEqual({
+          attachments: [],
+          error,
+        });
+        expect(isForegroundHandoffActive()).toBe(false);
+        expect(mocks.copy).not.toHaveBeenCalled();
+      });
+
+      it("does not ask for camera access when the draft has no remaining attachment slots", async () => {
+        await expect(pickComposerMedia({ source: "camera", existingCount: 100 })).resolves.toEqual({
+          attachments: [],
+          error: "You can attach up to 100 attachments per message.",
+        });
+        expect(mocks.requestCamera).not.toHaveBeenCalled();
+        expect(mocks.takePhoto).not.toHaveBeenCalled();
+      });
+
+      it("discards a photo taken for a draft that is gone before reading it", async () => {
+        mocks.takePhoto.mockResolvedValue({ canceled: false, assets: [shot] });
+
+        await expect(
+          pickComposerMedia({ source: "camera", existingCount: 0, acceptSelection: () => false }),
+        ).resolves.toEqual({ attachments: [], error: null });
+        expect(mocks.readBase64).not.toHaveBeenCalled();
+        expect(mocks.manipulate).not.toHaveBeenCalled();
+        expect(mocks.copy).not.toHaveBeenCalled();
       });
     });
   });

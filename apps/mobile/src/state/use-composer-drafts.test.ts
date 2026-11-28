@@ -136,7 +136,12 @@ const composerAttachmentCleanupMocks = vi.hoisted(() => ({
 }));
 
 const pickMedia = vi.hoisted(() => vi.fn());
-vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: pickMedia }));
+vi.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: pickMedia,
+  launchCameraAsync: pickMedia,
+  requestCameraPermissionsAsync: async () => ({ granted: true }),
+}));
+vi.mock("expo-device", () => ({ isDevice: true, osName: "iOS" }));
 
 const incomingShareStorageMocks = vi.hoisted(() => ({
   load: vi.fn<typeof import("../features/sharing/incoming-share-storage").loadIncomingShareDrafts>(
@@ -243,9 +248,14 @@ const DRAFT: ComposerDraft = {
   attachments: [],
 };
 
-it.each(["picker open", "reading image"] as const)(
-  "recovers only accepted screenshots when a question is cancelled while %s",
-  async (stage) => {
+it.each([
+  { kind: "library", stage: "picker open" },
+  { kind: "library", stage: "reading image" },
+  { kind: "camera", stage: "picker open" },
+  { kind: "camera", stage: "reading image" },
+] as const)(
+  "recovers only accepted $kind images when a question is cancelled while $stage",
+  async ({ kind, stage }) => {
     const questionKey = questionAttachmentDraftKey(
       EnvironmentId.make("environment"),
       ThreadId.make("thread"),
@@ -278,7 +288,7 @@ it.each(["picker open", "reading image"] as const)(
     });
     const picking = pickQuestionAttachments({
       key: questionKey,
-      kind: "media",
+      kind,
       isActive: () => true,
       append: (attachments) => appendComposerDraftAttachments(questionKey, attachments),
     });
