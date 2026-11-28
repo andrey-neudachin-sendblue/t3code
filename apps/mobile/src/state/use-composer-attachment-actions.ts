@@ -77,7 +77,6 @@ export function useComposerAttachmentActions(props: {
         source,
         existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
         maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
-        acceptSelection: () => !signal.aborted,
       });
       report(
         m(msg("Could not attach photo or video")),

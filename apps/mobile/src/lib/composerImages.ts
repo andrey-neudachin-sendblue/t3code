@@ -413,21 +413,7 @@ export async function pickComposerFiles(input: {
 
 export type ComposerMediaSource = "library" | "camera";
 
-function unavailableMessage(source: ComposerMediaSource): string {
-  return source === "camera"
-    ? m(msg("The camera is unavailable right now."))
-    : m(msg("The photo library is unavailable right now."));
-}
-
-async function loadImagePicker(source: ComposerMediaSource) {
-  try {
-    return await import("expo-image-picker");
-  } catch (error) {
-    throw new Error(unavailableMessage(source), { cause: error });
-  }
-}
-
-async function takePhoto(imagePicker: Awaited<ReturnType<typeof loadImagePicker>>) {
+async function takePhoto(imagePicker: typeof import("expo-image-picker")) {
   const { isDevice, osName } = await import("expo-device");
   // expo-image-picker opens the iOS camera without checking for one, which crashes the Simulator.
   if (!isDevice && (osName === "iOS" || osName === "iPadOS")) {
@@ -435,6 +421,7 @@ async function takePhoto(imagePicker: Awaited<ReturnType<typeof loadImagePicker>
   }
   const permission = await imagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
+    if (permission.canAskAgain) return { canceled: true, assets: null } as const;
     throw new Error(m(msg("Camera access was denied for this app. Open Settings to enable it.")));
   }
   return imagePicker.launchCameraAsync({ mediaTypes: ["images"], base64: false, quality: 1 });
@@ -473,13 +460,16 @@ export async function pickComposerMedia(input: {
   }
 
   const source = input.source ?? "library";
-  let imagePicker: Awaited<ReturnType<typeof loadImagePicker>>;
+  let imagePicker: typeof import("expo-image-picker");
   try {
-    imagePicker = await loadImagePicker(source);
-  } catch (error) {
+    imagePicker = await import("expo-image-picker");
+  } catch {
     return {
       attachments: [],
-      error: errorDisplayMessage(error, m) ?? unavailableMessage(source),
+      error:
+        source === "camera"
+          ? m(msg("The camera is unavailable right now."))
+          : m(msg("The photo library is unavailable right now.")),
     };
   }
 
