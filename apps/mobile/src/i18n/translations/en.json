@@ -5777,5 +5777,9 @@
   "5d9bc70d1cb3b596": "{count} machines are almost out of disk space",
   "7bb6d3c4fe5cea0f": "{count} machines are overloaded",
   "b48a4b390016a4f0": "Using {usage} while memory is slowing agents down. Stopping it helps the rest.",
-  "0d23483df1d6fc87": "Using {usage} while this machine is overloaded. Stopping it helps the rest."
+  "0d23483df1d6fc87": "Using {usage} while this machine is overloaded. Stopping it helps the rest.",
+  "6272413475d81518": "The camera is unavailable right now.",
+  "8f62087123679b98": "This device has no camera.",
+  "3d4320b2497d393d": "Could not open the camera.",
+  "a21fcfe973803872": "Take Photo"
 }

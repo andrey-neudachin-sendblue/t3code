@@ -5769,5 +5769,9 @@
   "5d9bc70d1cb3b596": "{count} máquinas casi no tienen espacio en disco",
   "7bb6d3c4fe5cea0f": "{count} máquinas están sobrecargadas",
   "b48a4b390016a4f0": "Usa {usage} mientras la memoria ralentiza los agentes. Detenerlo ayuda al resto.",
-  "0d23483df1d6fc87": "Usa {usage} mientras esta máquina está sobrecargada. Detenerlo ayuda al resto."
+  "0d23483df1d6fc87": "Usa {usage} mientras esta máquina está sobrecargada. Detenerlo ayuda al resto.",
+  "6272413475d81518": "La cámara no está disponible en este momento.",
+  "8f62087123679b98": "Este dispositivo no tiene cámara.",
+  "3d4320b2497d393d": "No se pudo abrir la cámara.",
+  "a21fcfe973803872": "Tomar foto"
 }

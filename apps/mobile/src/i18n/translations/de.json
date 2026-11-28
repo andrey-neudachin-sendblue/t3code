@@ -5775,5 +5775,9 @@
   "5d9bc70d1cb3b596": "{count} Rechnern geht der Speicherplatz aus",
   "7bb6d3c4fe5cea0f": "{count} Rechner sind überlastet",
   "b48a4b390016a4f0": "Belegt {usage}, während Arbeitsspeicher Agents ausbremst. Ihn zu stoppen hilft den übrigen.",
-  "0d23483df1d6fc87": "Belegt {usage}, während dieser Rechner überlastet ist. Ihn zu stoppen hilft den übrigen."
+  "0d23483df1d6fc87": "Belegt {usage}, während dieser Rechner überlastet ist. Ihn zu stoppen hilft den übrigen.",
+  "6272413475d81518": "Die Kamera ist derzeit nicht verfügbar.",
+  "8f62087123679b98": "Dieses Gerät hat keine Kamera.",
+  "3d4320b2497d393d": "Die Kamera konnte nicht geöffnet werden.",
+  "a21fcfe973803872": "Foto aufnehmen"
 }

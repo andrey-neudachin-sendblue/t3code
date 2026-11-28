@@ -5775,5 +5775,9 @@
   "5d9bc70d1cb3b596": "{count} datorer har nästan slut på diskutrymme",
   "7bb6d3c4fe5cea0f": "{count} datorer är överbelastade",
   "b48a4b390016a4f0": "Använder {usage} medan minnet gör agenterna långsamma. Att stoppa den hjälper resten.",
-  "0d23483df1d6fc87": "Använder {usage} medan den här datorn är överbelastad. Att stoppa den hjälper resten."
+  "0d23483df1d6fc87": "Använder {usage} medan den här datorn är överbelastad. Att stoppa den hjälper resten.",
+  "6272413475d81518": "Kameran är inte tillgänglig just nu.",
+  "8f62087123679b98": "Den här enheten har ingen kamera.",
+  "3d4320b2497d393d": "Det gick inte att öppna kameran.",
+  "a21fcfe973803872": "Ta foto"
 }
